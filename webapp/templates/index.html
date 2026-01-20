@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TAS parser</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">Công cụ</p>
+        <h1>TAS parser</h1>
+        <p class="lead">Chuyển PDF hóa đơn (MISA/meInvoice) thành Excel bằng engine trong <code>pdf2xlsx_invoice_batch_v8.py</code>.</p>
+        <ul class="tips">
+          <li>Upload nhiều PDF &rarr; tải về ZIP các XLSX.</li>
+          <li>Upload 1 PDF &rarr; tải trực tiếp 1 XLSX.</li>
+          <li>Xử lý nội bộ, giữ nguyên tiếng Việt có dấu.</li>
+        </ul>
+      </div>
+    </header>
+
+    <section class="card">
+      <form id="upload-form" action="/convert" method="post" enctype="multipart/form-data">
+        <label class="dropzone" for="files">
+          <div>
+            <strong>Chọn hoặc thả PDF tại đây</strong>
+            <p>Tối đa nhiều file, dung lượng phụ thuộc cấu hình server.</p>
+          </div>
+          <input id="files" name="files" type="file" accept="application/pdf" multiple>
+        </label>
+        <div class="actions">
+          <button type="submit">Chuyển đổi</button>
+          <span id="file-count">Chưa chọn file</span>
+        </div>
+      </form>
+
+      <div class="panel">
+        <h3>File đã chọn</h3>
+        <ul id="selected-list" class="list"></ul>
+      </div>
+
+      <div class="panel">
+        <h3>Kết quả</h3>
+        <ul id="result-list" class="list"></ul>
+        <div id="download-area" class="download"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const input = document.getElementById('files');
+    const count = document.getElementById('file-count');
+    const selectedList = document.getElementById('selected-list');
+    const resultList = document.getElementById('result-list');
+    const downloadArea = document.getElementById('download-area');
+    const form = document.getElementById('upload-form');
+
+    input.addEventListener('change', () => {
+      if (!input.files.length) {
+        count.textContent = 'Chưa chọn file';
+        selectedList.innerHTML = '';
+      } else {
+        count.textContent = `${input.files.length} file đã chọn`;
+        selectedList.innerHTML = '';
+        Array.from(input.files).forEach(f => {
+          const li = document.createElement('li');
+          li.textContent = f.name;
+          selectedList.appendChild(li);
+        });
+      }
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      resultList.innerHTML = '';
+      downloadArea.innerHTML = '';
+      const data = new FormData(form);
+      if (!input.files.length) {
+        resultList.innerHTML = '<li class="err">Chưa chọn file.</li>';
+        return;
+      }
+      const res = await fetch('/convert_json', { method: 'POST', body: data });
+      if (!res.ok) {
+        const text = await res.text();
+        resultList.innerHTML = `<li class="err">Lỗi: ${text}</li>`;
+        return;
+      }
+      const payload = await res.json();
+      payload.results.forEach(r => {
+        const li = document.createElement('li');
+        li.textContent = `${r.file} — ${r.message}`;
+        li.className = r.status === 'ok' ? 'ok' : 'err';
+        resultList.appendChild(li);
+      });
+
+      const link = document.createElement('a');
+      const blob = b64toBlob(payload.data_base64, payload.mime);
+      const url = URL.createObjectURL(blob);
+      link.href = url;
+      link.download = payload.file_name;
+      link.textContent = 'Tải kết quả';
+      link.className = 'download-btn';
+      downloadArea.appendChild(link);
+    });
+
+    function b64toBlob(b64Data, contentType='application/octet-stream') {
+      const byteCharacters = atob(b64Data);
+      const byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i);
+      }
+      const byteArray = new Uint8Array(byteNumbers);
+      return new Blob([byteArray], {type: contentType});
+    }
+  </script>
+</body>
+</html>

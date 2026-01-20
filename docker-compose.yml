@@ -1,0 +1,10 @@
+version: "3.9"
+
+services:
+  tas-parser:
+    build: .
+    ports:
+      - "1144:1144"
+    restart: unless-stopped
+    environment:
+      - PYTHONUNBUFFERED=1
